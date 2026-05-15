@@ -5,56 +5,88 @@
 **Sede:** UCR — Guanacaste
 **Estudiantes:** Ángeles y David
 
-Repositorio con las correcciones del lab. Para cada uno de los 5 principios SOLID hay un archivo defectuoso (`before/`) y la versión corregida (`after/`) acompañada de un `README.md` que explica el cambio.
+Proyecto **Laravel 11** que corrige los 5 archivos defectuosos del lab (uno por principio SOLID) sobre el dominio de BovWeight CR.
+
+## Stack
+
+- **PHP** 8.3+
+- **Laravel** 11.x
+- **PHPUnit** 11
+- **SQLite** por defecto (cero configuración para correr migraciones y tests)
+
+## Cómo correr el proyecto
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan serve
+```
+
+## Cómo correr los tests
+
+```bash
+php artisan test
+```
+
+## Rutas API expuestas
+
+| Método | Ruta | Principio demostrado |
+|--------|------|----------------------|
+| `POST` | `/api/animales` | **SRP** — `AnimalService` delega a `Notificador*` y `GeneradorPdf*` |
+| `GET`  | `/api/reportes/tipos` | **OCP** — lista tipos registrados sin tocar `ReporteService` |
+| `GET`  | `/api/reportes/{tipo}/rancho/{ranchoId}` | **OCP** — despacha al `GeneradorReporte` correcto |
+| `POST` | `/api/estimaciones` | **DIP** — usa `EstimadorPesoCliente` (HTTP en prod, Fake en tests) |
+
+## Los 5 casos SOLID
+
+| # | Principio | Archivos clave en `app/` | README detallado |
+|---|-----------|--------------------------|------------------|
+| 1 | **SRP** | `Services/AnimalService.php`, `Notifications/NotificadorRegistroEmail.php`, `Pdf/GeneradorPdfRegistroAnimal.php`, `Repositories/RepositorioPropietarioDb.php` | [01-srp.md](docs/casos-readmes/01-srp.md) |
+| 2 | **OCP** | `Contracts/GeneradorReporte.php`, `Services/ReporteService.php`, `Reportes/*` (4 implementaciones) | [02-ocp.md](docs/casos-readmes/02-ocp.md) |
+| 3 | **LSP** | `Contracts/Pesable.php`, `Domain/AnimalBase.php`, `Domain/AnimalConPeso.php`, `Domain/AnimalSinPesoInicial.php` | [03-lsp.md](docs/casos-readmes/03-lsp.md) |
+| 4 | **ISP** | `Contracts/{Lector,Escritor,Registrador,Gestor,Estadisticas}*.php`, `Reporting/ReportadorSoloLectura.php`, `Repositories/GestorAnimalCompleto.php` | [04-isp.md](docs/casos-readmes/04-isp.md) |
+| 5 | **DIP** | `Contracts/EstimadorPesoCliente.php`, `Domain/{Solicitud,Estimacion}*.php`, `Services/EstimadorPesoService.php`, `Infrastructure/EstimadorPeso{Http,Fake}Cliente.php` | [05-dip.md](docs/casos-readmes/05-dip.md) |
+
+## Fichas de análisis
+
+Las 5 fichas (3 preguntas por caso, completadas antes de implementar la corrección) están en [`docs/fichas-analisis.md`](docs/fichas-analisis.md).
 
 ## Estructura
 
 ```
 .
-├── README.md
-├── docs/
-│   └── fichas-analisis.md       # Las 5 fichas de análisis completas
-└── src/
-    ├── 01-srp/
-    │   ├── README.md            # Explicación del refactor
-    │   ├── before/AnimalService.php
-    │   └── after/               # Service + Notificador + GeneradorPdf + Repos
-    ├── 02-ocp/
-    │   ├── README.md
-    │   ├── before/ReporteService.php
-    │   └── after/               # GeneradorReporte + 4 implementaciones
-    ├── 03-lsp/
-    │   ├── README.md
-    │   ├── before/AnimalSinPeso.php
-    │   └── after/               # AnimalBase + AnimalConPeso/SinPesoInicial + Pesable
-    ├── 04-isp/
-    │   ├── README.md
-    │   ├── before/IGestorAnimal.php
-    │   └── after/               # 5 interfaces segregadas + 2 implementaciones
-    └── 05-dip/
-        ├── README.md
-        ├── before/EstimadorPesoService.php
-        └── after/               # EstimadorPesoCliente + DTOs + 2 implementaciones
+├── app/
+│   ├── Contracts/              # 12 interfaces (Notificador, Pdf, Pesable, ISP×5, ...)
+│   ├── Domain/                 # AnimalBase, AnimalConPeso, AnimalSinPesoInicial,
+│   │                           # SolicitudEstimacion, EstimacionPeso, RegistroPesoVo
+│   ├── Services/               # AnimalService, ReporteService, EstimadorPesoService
+│   ├── Notifications/          # NotificadorRegistroEmail
+│   ├── Pdf/                    # GeneradorPdfRegistroAnimal
+│   ├── Reportes/               # 4 implementaciones de GeneradorReporte
+│   ├── Reporting/              # ReportadorSoloLectura
+│   ├── Repositories/           # RepositorioPropietarioDb, GestorAnimalCompleto
+│   ├── Infrastructure/         # EstimadorPesoHttpCliente, EstimadorPesoFakeCliente
+│   ├── Http/Controllers/       # AnimalRegistro, Reporte, Peso, Estimacion
+│   ├── Models/                 # Animal, RegistroPeso (Eloquent)
+│   └── Providers/              # AppServiceProvider (bindings de SRP, OCP, DIP)
+├── routes/api.php              # 4 endpoints
+├── database/migrations/        # animales, registros_peso, propietarios
+├── tests/Unit/                 # 1 test por principio (SRP/OCP/LSP/ISP/DIP)
+└── docs/
+    ├── fichas-analisis.md      # Las 5 fichas
+    ├── casos-readmes/          # README detallado por principio
+    └── codigo-pre-laravel/     # Codigo original (before/after) sin scaffold
 ```
 
-## Resumen de los 5 casos
+## Tests incluidos
 
-| # | Principio | Síntoma | Solución |
-|---|-----------|---------|----------|
-| 1 | **SRP** | Una clase hace registro + email + PDF | Separar en `AnimalService`, `NotificadorRegistroEmail`, `GeneradorPdfRegistroAnimal` |
-| 2 | **OCP** | `switch` que crece con cada nuevo reporte | Interfaz `GeneradorReporte` + registro de implementaciones |
-| 3 | **LSP** | `AnimalSinPeso` lanza excepción en métodos heredados | Reemplazar herencia rota por interfaz `Pesable` |
-| 4 | **ISP** | Interfaz con 9 métodos; 5 stubs en `ReportadorSoloLectura` | Descomponer en 5 interfaces cohesivas |
-| 5 | **DIP** | Servicio de negocio hardcodea URL Flask + facade HTTP | Interfaz `EstimadorPesoCliente` + DTOs + adaptador HTTP |
-
-## Cómo leer cada caso
-
-1. Abrir `src/0X-yyy/README.md` para entender el problema y la solución.
-2. Comparar `before/` con `after/`.
-3. Las fichas de análisis (3 preguntas por caso) están todas juntas en [`docs/fichas-analisis.md`](docs/fichas-analisis.md).
-
-## Convenciones del repo
-
-- **PHP 8.1+** (usa `readonly`, `enum`, named arguments).
-- **Sin framework asumido** más allá de los `use` originales del lab (Laravel facades). Los archivos `after/` reemplazan las facades por dependencias inyectadas.
-- **Commits Conventional Commits**.
+| Archivo | Principio | Qué cubre |
+|---------|-----------|-----------|
+| `tests/Unit/SrpAnimalServiceTest.php` | SRP | Aislamiento: el servicio se prueba mockeando notificador y generador PDF |
+| `tests/Unit/OcpReporteServiceTest.php` | OCP | Despacho dinámico sin switch; agregar tipo no modifica el servicio |
+| `tests/Unit/LspPesableTest.php` | LSP | `AnimalConPeso` cumple `Pesable`; `AnimalSinPesoInicial` NO lo implementa |
+| `tests/Unit/IspInterfacesSegregadasTest.php` | ISP | `ReportadorSoloLectura` implementa solo lo que necesita |
+| `tests/Unit/DipEstimadorPesoServiceTest.php` | DIP | `EstimadorPesoService` se testea con `EstimadorPesoFakeCliente` (sin red) |
